@@ -1,0 +1,51 @@
+# Python environments and generated files
+.venv/
+venv/
+env/
+.venv-*/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+
+# Local state and experiment output
+results/
+*.db*
+*.sqlite*
+*.log
+*.bak
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+.envrc
+.aws/
+.ssh/
+.netrc
+.pypirc
+secrets/
+secrets.*
+credentials*
+*service-account*.json
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+*.local
+
+# Editor and OS metadata
+.vscode/
+.idea/
+.codex/
+.DS_Store
+Thumbs.db
+desktop.ini

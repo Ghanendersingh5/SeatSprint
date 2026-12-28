@@ -1,0 +1,131 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SeatSprint · Delhi to Jaipur</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#163d37;font:15px/1.5 system-ui}main,nav{max-width:1000px;margin:auto;padding:0 20px}
+nav,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}nav{height:76px}strong{font-size:22px;letter-spacing:-1px}strong span{display:inline-block;background:#143e36;color:#cbf58a;padding:1px 8px;border-radius:9px;margin-right:8px}a{color:inherit;font-weight:600}header{background:#143e36;color:white;border-radius:22px;padding:26px 32px;position:relative;overflow:hidden}svg{position:absolute;right:0;bottom:0;width:42%;height:100%}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,4vw,44px);letter-spacing:-1.7px;margin:6px 0}h2{font-size:21px;letter-spacing:-.7px}small{font:600 12px monospace;letter-spacing:1px;text-transform:uppercase}header small{color:#cafa86}
+.grid{display:grid;grid-template-columns:1.08fr 1fr;gap:18px;margin:18px 0}section{border-radius:20px;border:1px solid #dee3da;background:white;padding:23px;margin-bottom:15px}
+.legend{display:flex;gap:13px;font-size:12px;margin:15px 0;color:#506763;flex-wrap:wrap}.legend span:before{content:'';display:inline-block;width:10px;height:10px;background:var(--color);border-radius:3px;margin-right:5px}
+#map{display:grid;grid-template-columns:1fr 1fr 30px 1fr 1fr;gap:9px;margin:12px auto;max-width:330px}
+button{border:0;background:#143e36;color:#fff;font:600 15px system-ui;padding:12px;border-radius:10px;cursor:pointer}button:disabled{cursor:default}button:not(:disabled):hover{filter:brightness(.91)}
+#map button{background:#def2e7;color:#154d3c;border-bottom:4px solid #a2d9bf;padding:10px 2px}
+#map .paid{background:#eceeed;color:#959b9b;border-color:#dce0de}#map .held{background:#ffe7bb;color:#925419;border-color:#f5c776}#map .chosen{background:#174b42;color:white;border-color:#0c3028}
+#map i{text-align:center;align-self:center;font:12px monospace;color:#84938f}
+#panel p,article p,footer{color:#59706b;font-size:14px;margin:10px 0}#panel button{width:100%;margin-top:10px}.light{background:#eef2ee;color:#21443d}
+article{border-top:1px dashed #ccd5d1;padding-top:15px;margin-top:15px}time{font:bold 24px monospace;color:#ad5200}
+#note{color:#983612;margin-top:12px}footer{padding-bottom:25px}.pill{background:#e4f5e6;border-radius:20px;padding:5px 10px;font-size:12px}
+@media(max-width:720px){.grid{display:block}svg{display:none}header,section{padding:18px}main,nav{padding:0 12px}nav a{font-size:13px}}
+</style>
+<nav><strong><span>◫</span>SeatSprint</strong><button id="reset">Reset demo</button></nav>
+<main><header><small>Offline demo &nbsp; / &nbsp; SS 102</small><h1>Delhi → Jaipur</h1><p>07:30 – 13:00 &nbsp; · &nbsp; AC seater &nbsp; · &nbsp; ₹650</p>
+<svg viewBox="0 0 400 160" aria-hidden="true"><circle cx="280" cy="80" r="58" fill="#d3f98c"/><path fill="#477865" d="M0 160L120 56L188 114L230 80L350 160"/><path fill="#286055" d="M40 160L155 104L214 137L347 58L420 98V160"/><path d="M0 160L400 144" stroke="#a5ccb6" stroke-width="5"/><g transform="translate(138 59) rotate(-2)"><rect width="204" height="85" rx="14" fill="#f8f4df"/><path d="M8 12H190V48H8Z" fill="#183d37"/><path stroke="#f8f4df" stroke-width="5" d="M44 10V50M82 10V50M120 10V50M158 10V50"/><path stroke="#f3ac55" stroke-width="8" d="M0 61H204"/><g fill="#b6c8bd" stroke="#102d28" stroke-width="9"><circle cx="38" cy="84" r="12"/><circle cx="166" cy="84" r="12"/></g></g></svg></header>
+<div class="grid"><section><div class="line"><h2>Choose your seat</h2><span class="pill" id="free">Connecting…</span></div>
+<div class="legend"><span style="--color:#a2d9bf">Available</span><span style="--color:#174b42">Selected</span><span style="--color:#f5c776">Held</span><span style="--color:#dce0de">Booked</span></div>
+<center><small>Front of bus</small></center><div id="map"></div></section>
+<div><section><div id="panel">Loading trip…</div><div id="note" role="status"></div></section>
+<section><div class="line"><h2>My tickets</h2><small id="rider"></small></div><div id="tickets"></div></section>
+<footer>Local demo by Ghanender Singh · No real payments. Data stays in this browser. Reset demo clears all local seats. Each tab keeps its own tickets until closed.</footer></div></div></main>
+<script>
+// The browser-only edition uses one read/write transaction for each action.
+const storeReady=new Promise((resolve,reject)=>{
+ const req=indexedDB.open('SeatSprintLocalV2',1);
+ req.onupgradeneeded=()=>req.result.createObjectStore('trips');
+ req.onsuccess=()=>resolve(req.result);
+ req.onerror=()=>reject(req.error);
+});
+async function localRequest(url,options){
+ const db=await storeReady;
+ const [, ,part,action]=url.split('/');
+ const id=options.headers['X-Rider'];
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('trips','readwrite'),store=tx.objectStore('trips');
+  const read=store.get('demo');
+  let result;
+  tx.oncomplete=()=>resolve(result);
+  tx.onabort=()=>reject(tx.error);
+  read.onsuccess=()=>{
+   const all=read.result||[],now=Math.floor(Date.now()/1000);
+   const active=x=>x.state==='held'||x.state==='paid';
+   let changed=false,detail='';
+   for(const x of all)if(x.state==='held'&&x.deadline<=now){x.state='expired';changed=true}
+   if(part==='hold'){
+    const {seat,ref}=JSON.parse(options.body);
+    if(all.some(x=>active(x)&&x.seat===seat||x.id===id&&x.state==='held'))detail='Seat unavailable or you already have a hold.';
+    else{all.unshift({seat,ref,id,state:'held',deadline:now+90});changed=true}
+   }else if(action){
+    const x=all.find(item=>item.id===id&&item.ref===part);
+    const [from,to]={pay:['held','paid'],release:['held','released'],refund:['paid','refunded']}[action];
+    if(!x||x.state!==from)detail='Booking changed. Please refresh.';
+    else{x.state=to;changed=true}
+   }
+   if(changed)store.put(all,'demo');
+   const seats=Object.fromEntries(all.filter(active).map(x=>[x.seat,x.state]));
+   const mine=all.filter(x=>x.id===id&&(active(x)||x.state==='refunded'));
+   result={ok:!detail,json:async()=>({detail,now,seats,mine,ttl:90})};
+  };
+ });
+}
+
+const $=id=>document.getElementById(id), uuid=()=>crypto.randomUUID().replaceAll('-','');
+const rider=sessionStorage.rider ||= uuid();
+$('rider').textContent='ID '+rider.slice(0,6);
+let data,selected=0,busy=false,received,hold,previous='';
+const seat=n=>'S'+String(n).padStart(2,'0');
+function tick(){
+ if(!hold||!$('clock'))return;
+ const left=Math.max(0,hold.deadline-data.now-Math.floor((performance.now()-received)/1000));
+ $('clock').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+}
+function draw(){
+ const seats=data.seats;
+ hold=data.mine.find(x=>x.state==='held');
+ if(hold||seats[selected])selected=0;
+ const key=JSON.stringify([seats,data.mine,selected]);
+ if(key===previous){tick();return}
+ previous=key;
+ $('free').textContent=(24-Object.keys(seats).length)+' available';
+ let html='';
+ for(let n=1;n<=24;n++){
+  const state=n===selected||hold?.seat===n?'chosen':seats[n]||'';
+  if(n%4===3)html+='<i>'+Math.ceil(n/4)+'</i>';
+  html+='<button class="'+state+'" aria-label="'+seat(n)+' '+(state||'available')+'" data-seat="'+n+'" '+(hold||seats[n]?'disabled':'')+'>'+seat(n)+'</button>';
+ }
+ $('map').innerHTML=html;
+ $('panel').innerHTML=hold?'<div class="line"><h2>Holding '+seat(hold.seat)+'</h2><time id="clock"></time></div><p>Confirm before the timer ends.</p><button data-action="pay">Simulate payment · ₹650</button><button class="light" data-action="release">Release seat</button>':
+ selected?'<div class="line"><h2>Seat '+seat(selected)+'</h2><b>₹650</b></div><p>Delhi to Jaipur · One passenger</p><button data-action="hold">Hold for '+data.ttl+' seconds</button>':
+ '<h2>Your trip</h2><p>Select an available seat to start a '+data.ttl+'-second hold. You can release it before payment.</p>';
+ $('tickets').innerHTML=data.mine.filter(x=>x.state!=='held').map(x=>'<article><div class="line"><b>'+seat(x.seat)+' · ₹650</b><small>'+(x.state==='paid'?'Confirmed':'Refunded')+'</small></div><p>SS 102 · '+x.ref.slice(0,8).toUpperCase()+'</p>'+(x.state==='paid'?'<button class="light" data-action="refund" data-ref="'+x.ref+'">Cancel & simulate refund</button>':'')+'</article>').join('')||'<p>Confirmed tickets will appear here.</p>';
+ tick();
+}
+async function sync(path='seats',body){
+ if(busy)return;
+ busy=true;
+ try{
+  const response=await localRequest('/api/'+path,{method:path==='seats'?'GET':'POST',headers:{'X-Rider':rider,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(18000)});
+  const next=await response.json();
+  if(!response.ok)throw Error(next.detail);
+  if(path!=='seats'||$('note').textContent.startsWith('Offline'))$('note').textContent='';
+  if(path==='seats'&&hold&&!next.mine.some(x=>x.ref===hold.ref))$('note').textContent='Hold expired. Select a seat again.';
+  data=next;received=performance.now();draw();
+ }catch(e){$('note').textContent=path==='seats'?'Offline storage unavailable. Open the downloaded file in Chrome or Edge with local storage enabled.':e.message}
+ finally{busy=false}
+}
+document.addEventListener('click',e=>{
+ const {seat:n,action,ref}=e.target.dataset;
+ if(!data)return;
+ if(n){selected=+n;$('note').textContent='';draw();return}
+ if(!action)return;
+ if(busy){$('note').textContent='Refreshing seats. Please click again.';return}
+ if(action==='hold')sync('hold',{seat:selected,ref:uuid()});
+ else if(action==='refund'){if(confirm('Cancel ticket and simulate a ₹650 refund?'))sync(ref+'/refund')}
+ else sync(hold.ref+'/'+action);
+});
+sync();setInterval(()=>sync(),1500);setInterval(tick,250);
+$('reset').onclick=async()=>{
+ if(!confirm('Clear all offline demo bookings in this browser?'))return;
+ const db=await storeReady;
+ const tx=db.transaction('trips','readwrite');
+ tx.objectStore('trips').clear();
+ tx.oncomplete=()=>location.reload();
+};
+</script></html>
