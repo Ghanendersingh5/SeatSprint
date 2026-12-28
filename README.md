@@ -1,5 +1,9 @@
 ﻿# SeatSprint
 
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Open_SeatSprint-174b42?style=for-the-badge)](https://ghanendersingh5.github.io/SeatSprint/)
+
+[Explore the interactive concurrency report](https://ghanendersingh5.github.io/SeatSprint/report.html). The live demo uses browser-local IndexedDB. Open two tabs in the same browser profile to try competing bookings.
+
 SeatSprint is a bus reservation demo for a simulated Delhi–Jaipur trip. Pick one of 24 seats, hold it for 90 seconds, then pay or release it. A separate concurrency lab shows how two passengers can receive the same seat when a reservation check and write happen separately.
 
 ## Try it
