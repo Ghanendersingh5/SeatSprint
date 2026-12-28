@@ -49,3 +49,9 @@ id_ed25519*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+node_modules/
+.npmrc
+*.jks
+*.keystore
+.env*

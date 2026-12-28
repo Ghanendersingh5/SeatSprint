@@ -1,85 +1,60 @@
-﻿# SeatSprint
+# SeatSprint 3.0
 
-[![Live Demo](https://img.shields.io/badge/Live_Demo-Open_SeatSprint-174b42?style=for-the-badge)](https://ghanendersingh5.github.io/SeatSprint/)
+SeatSprint is a local bus reservation simulator. Choose a route and date, hold a seat for up to 90 seconds, simulate payment and download a PDF ticket. Cancelling a ticket records a simulated refund and releases the seat. The administrator can review booking counts and fares.
 
-[Explore the interactive concurrency report](https://ghanendersingh5.github.io/SeatSprint/report.html). The live demo uses browser-local IndexedDB. Open two tabs in the same browser profile to try competing bookings.
+[Open the 2.0 browser demo](https://ghanendersingh5.github.io/SeatSprint/) | [Explore the race report](https://ghanendersingh5.github.io/SeatSprint/report.html) | [Run version 2.0](version-2.0/README.md) | [Windows setup in Hindi](WINDOWS.md)
 
-SeatSprint is a bus reservation demo for a simulated Delhi–Jaipur trip. Pick one of 24 seats, hold it for 90 seconds, then pay or release it. A separate concurrency lab shows how two passengers can receive the same seat when a reservation check and write happen separately.
+The Pages demo uses browser storage. Version 3.0 runs locally with its own SQLite database. Accounts and bookings stay separate across versions.
 
-## Try it
+## Quick start
 
-- **Windows** — Extract the project, install Python 3.12 or 3.13, and double-click `START.bat`. The launcher creates a virtual environment, installs dependencies, and opens [SeatSprint](http://127.0.0.1:8765). Keep the terminal open. Press Ctrl+C to stop.
-- **Offline** — Open [SeatSprint-Demo.html](SeatSprint-Demo.html) from a local copy in Chrome or Edge. Bookings stay in IndexedDB. Reset demo clears this browser’s offline bookings.
-- **Docker** — Run `docker compose up --build` and visit the same local address. Compose stores bookings in a named volume.
+Install Node.js 24 or newer. From the repository root, run the included client and server together.
 
-For a two-passenger walkthrough, open the local address in two independently created tabs. Hold a seat in one tab and watch it become unavailable in the other. Release it or let the hold expire. Keep the original tab open to manage its bookings.
-
-## Features
-
-- Live seat availability refreshed every 1.5 seconds
-- One active hold per rider, with server-side expiry
-- Simulated payment, release and refund operations with retry handling
-- Replayable [race report](sample/SeatSprint.html) and [experiments](LAB.md) with configurable riders, seats, delay and workers
-
-## Architecture and technology
-
-```text
-Browser (HTML, CSS, JavaScript)
-    | HTTP requests with a per-tab rider ID
-    v
-Uvicorn -> FastAPI + Pydantic (booking.py)
-    | BEGIN IMMEDIATE
-    v
-SQLite (bookings.db, WAL mode)
+```sh
+node local.mjs
 ```
 
-The API acquires the SQLite write lock before expiring old holds and checking availability. Partial unique indexes enforce one active reservation per seat and one hold per rider. Retrying a hold with the same reference preserves its original deadline. Even reads perform expiry cleanup, so frequent polling can increase write contention.
+On Windows, double-click START.bat. Open [SeatSprint](http://127.0.0.1:8765) and keep the terminal open. Stop any 2.0 server using the same port first.
 
-The standalone lab in `seatsprint.py` uses Python’s standard library and synthetic riders. Its reports are separate from the booking database. Run `python seatsprint.py --open` to generate a fresh report under `results/`.
+1. Create an account. The first account on a fresh database becomes the administrator. Save the sign-in key in a password manager. There is no recovery flow.
+2. Open a private browser window and create a second account. Select the same departure, date and seat in both windows.
+3. Hold the seat in one window and refresh the other. Confirm payment before expiry, then open **My tickets** to download the PDF. Cancel and try booking again.
 
-## Manual installation
+Use fictional data. All payments are simulated. Keep the server on loopback and keep sign-in keys and seatsprint3.db private.
 
-From the project directory, use Python 3.12 or 3.13 with SQLite support. Internet access is required for the first dependency installation.
+## Architecture
 
-**Windows PowerShell**
-
-```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe server.py
-```
-
-**macOS or Linux**
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python server.py
-```
-
-The server provides the [booking page](http://127.0.0.1:8765/), [API documentation](http://127.0.0.1:8765/docs), [health check](http://127.0.0.1:8765/health) and [race replay](http://127.0.0.1:8765/lab). Set `SEAT_DB` to change the database path or `HOLD_SECONDS` to change hold duration. Rebuild the offline page with `python build_demo.py` after editing `index.html` or `offline.js`.
-
-## Tests and results
-
-Run these commands in the virtual environment. On Windows, replace `python` with `.\.venv\Scripts\python.exe`.
-
-```bash
-python -m pip check
-python -m unittest -v
-python rush.py
-```
-
-| Local check on Windows with Python 3.13.3 | Observed result |
+| Component | Responsibility |
 | --- | --- |
-| Dependency consistency | No broken requirements |
-| Booking API and concurrency lab | 14 of 14 tests passed |
-| 100 HTTP attempts for one seat using 20 workers | 1 success, 99 HTTP 409 conflicts, 1 paid reservation |
+| app/page.tsx and app/globals.css | React and TypeScript booking interface |
+| local.mjs | Serves the bundled client and handles POST /api on loopback |
+| app/service.mjs and app/trips.mjs | Account roles, departures, seat availability and reservation transitions |
+| checks/sqlite.mjs and drizzle/ | Node SQLite adapter and schema with partial unique indexes |
+| app/pdf.mjs | Generates printable tickets |
+| lab/ | Standalone Python experiment comparing reservation strategies |
 
-The race check uses HTTPX and a temporary database. It measures booking correctness for this scenario. The [GitHub Actions workflow](.github/workflows/tests.yml) runs the tests and race check on Python 3.12.
+See [reservation details](ARCHITECTURE.md) and the [lab guide](lab/LAB.md).
 
-## Scope
+## Development and verification
 
-Keep the service on localhost. Rider IDs identify browser tabs and provide no account authentication. The trip, payments and refunds are simulated. The offline demo and server maintain independent data.
+The compiled client ships in public/. After editing the UI, rebuild it with the locked dependencies. The optional lab requires Python 3.10 or newer.
 
-Created by Ghanender Singh.
+```sh
+npm ci
+npm run build
+npm test
+python -m unittest discover -s lab
+```
+
+Local results on Windows with Node.js 24.15 and Python 3.13
+
+| Check | Result |
+| --- | --- |
+| React bundle | Passed |
+| Service and PDF checks | Passed, including registration, permissions, expiry, retries, refunds and reporting |
+| 100 overlapping requests on one SQLite connection | 1 hold and 99 conflicts |
+| Python race lab | 6 tests passed |
+| Version 2.0 regression suite | 14 tests passed |
+| Version 2.0 rush simulation | 100 riders, 1 paid booking and 99 conflicts |
+
+The single-connection check measures booking correctness. Production throughput remains unmeasured. To repeat the legacy checks, enter version-2.0, install requirements.txt in a virtual environment, then run python -m unittest and python rush.py.
