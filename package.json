@@ -1,0 +1,6 @@
+{
+ "name":"seatsprint-local","version":"3.0.0","private":true,"type":"module",
+ "scripts":{"start":"node local.mjs","test":"node checks/verify.mjs","build":"esbuild app/start.tsx --bundle --minify --jsx=automatic --outfile=public/main.js --external:/road.svg"},
+ "dependencies":{"react":"19.2.6","react-dom":"19.2.6","lucide-react":"1.31.0"},
+ "devDependencies":{"esbuild":"0.28.0"}
+}
